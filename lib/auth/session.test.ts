@@ -16,7 +16,9 @@ describe("cookie de session", () => {
 
   it("refuse un jeton altéré", async () => {
     const token = await createSessionToken();
-    const altered = `${token.slice(0, -1)}${token.endsWith("a") ? "b" : "a"}`;
+    const parts = token.split(".");
+    parts[2] = `${parts[2].startsWith("a") ? "b" : "a"}${parts[2].slice(1)}`;
+    const altered = parts.join(".");
     expect(await verifySessionToken(altered)).toBe(false);
   });
 
