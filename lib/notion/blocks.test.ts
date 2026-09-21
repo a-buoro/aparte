@@ -38,7 +38,12 @@ const summary = {
 };
 
 function richTextContents(block: NotionBlock) {
-  const value = block[block.type] as { rich_text: { text: { content: string } }[] };
+  const value = (
+    block as unknown as Record<
+      string,
+      { rich_text: { text: { content: string } }[] }
+    >
+  )[block.type];
   return value.rich_text.map((item) => item.text.content);
 }
 

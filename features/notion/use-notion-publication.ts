@@ -137,13 +137,14 @@ export function useNotionPublication({
           retryable: true,
         };
       }
+      const notionPageId = current.notionPageId;
 
       for (let index = 0; index < plan.pageBatches.length; index += 1) {
         if (index <= current.notionLastAppendedBatchIndex) continue;
 
         const appended = await notionRequest<{ toggleBlockId?: string }>({
           operation: "append",
-          blockId: current.notionPageId,
+          blockId: notionPageId,
           children: plan.pageBatches[index],
         });
         current = await saveNotionBatchProgress(
@@ -185,7 +186,7 @@ export function useNotionPublication({
 
       const pageUrl =
         current.notionPageUrl ||
-        `https://www.notion.so/${current.notionPageId.replaceAll("-", "")}`;
+        `https://www.notion.so/${notionPageId.replaceAll("-", "")}`;
       await completeNotionPublication(localId, pageUrl);
       await onJobChange();
     } catch (error) {
