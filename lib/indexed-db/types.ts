@@ -17,6 +17,7 @@ export type Recording = {
   intervieweeName?: string;
   topic?: string;
   notionParentPageId?: string;
+  notionParentPageTitle?: string;
 };
 
 export type AudioChunk = {
@@ -59,12 +60,14 @@ export type RecordingJob = {
   summaryLanguagePreference?: SummaryLanguagePreference;
   summaryGeneratedAt?: number;
   notionPageId?: string;
+  notionPageUrl?: string;
+  notionTranscriptToggleId?: string;
   notionLastAppendedBatchIndex: number;
   error?: {
     code: string;
     message: string;
     retryable: boolean;
-    step: "upload" | "transcription" | "cleanup" | "summary";
+    step: "upload" | "transcription" | "cleanup" | "summary" | "notion";
   };
   cleanupPending: {
     blob: boolean;
@@ -74,7 +77,11 @@ export type RecordingJob = {
 
 export type RecordingDraft = Pick<
   Recording,
-  "consent" | "intervieweeName" | "topic" | "notionParentPageId"
+  | "consent"
+  | "intervieweeName"
+  | "topic"
+  | "notionParentPageId"
+  | "notionParentPageTitle"
 >;
 
 export type RecoveredRecording = {

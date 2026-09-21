@@ -3,6 +3,7 @@ import {
   CloudUpload,
   FileSearch,
   MessagesSquare,
+  Send,
   Sparkles,
 } from "lucide-react";
 
@@ -14,6 +15,7 @@ const steps = [
   { key: "transcribing", label: "Transcription", icon: FileSearch },
   { key: "reviewing", label: "Aperçu", icon: MessagesSquare },
   { key: "summarizing", label: "Résumé", icon: Sparkles },
+  { key: "publishing", label: "Notion", icon: Send },
 ] as const;
 
 function stepState(stage: JobStage, key: (typeof steps)[number]["key"]) {
@@ -24,7 +26,7 @@ function stepState(stage: JobStage, key: (typeof steps)[number]["key"]) {
     reviewing: 2,
     summarizing: 3,
     publishing: 4,
-    done: 4,
+    done: 5,
   };
   const index = steps.findIndex((step) => step.key === key);
 
@@ -42,7 +44,7 @@ export function ProcessingStepper({
 }) {
   return (
     <div className="rounded-2xl border bg-card p-4 sm:p-5">
-      <ol className="grid grid-cols-4 gap-2" aria-label="Traitement de l’entretien">
+      <ol className="grid grid-cols-5 gap-1" aria-label="Traitement de l’entretien">
         {steps.map(({ key, label, icon: Icon }, index) => {
           const state = stepState(stage, key);
           return (

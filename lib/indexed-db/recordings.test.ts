@@ -4,11 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   appendChunk,
+  completeNotionPublication,
   createRecording,
   deleteLocalRecording,
   finalizeRecording,
   getRecordingJob,
   getRecoveredRecording,
+  saveNotionBatchProgress,
+  saveNotionPage,
   saveSummaryResult,
   saveTranscriptionResult,
   updateRecordingJob,
@@ -112,6 +115,31 @@ describe("dépôt IndexedDB", () => {
       },
     });
     expect((await getRecoveredRecording(recording.localId))?.chunkCount).toBe(2);
+
+    await saveNotionPage(recording.localId, {
+      pageId: "33333333-3333-3333-3333-333333333333",
+      pageUrl: "https://www.notion.so/Page-333",
+    });
+    await saveNotionBatchProgress(
+      recording.localId,
+      0,
+      "44444444-4444-4444-4444-444444444444",
+    );
+    await saveNotionBatchProgress(recording.localId, 1);
+    expect(await getRecordingJob(recording.localId)).toMatchObject({
+      notionPageId: "33333333-3333-3333-3333-333333333333",
+      notionTranscriptToggleId:
+        "44444444-4444-4444-4444-444444444444",
+      notionLastAppendedBatchIndex: 1,
+    });
+    await completeNotionPublication(
+      recording.localId,
+      "https://www.notion.so/Page-333",
+    );
+    expect(await getRecordingJob(recording.localId)).toMatchObject({
+      stage: "done",
+      notionPageUrl: "https://www.notion.so/Page-333",
+    });
 
     await deleteLocalRecording(recording.localId);
     expect(await getRecoveredRecording(recording.localId)).toBeUndefined();

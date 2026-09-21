@@ -1,13 +1,12 @@
 # Aparté — enregistreur d’entretiens
 
 Application mobile-first pour enregistrer un entretien et conserver chaque
-tranche audio dans IndexedDB. Cette version couvre les jalons 1 à 4 :
+tranche audio dans IndexedDB. Cette version couvre les jalons 1 à 5 :
 authentification par mot de passe, préparation RGPD, enregistrement robuste,
 pause/reprise, vumètre, wake lock, lecture finale et récupération locale après
 rechargement, upload direct vers Vercel Blob et transcription AssemblyAI avec
-deux locuteurs, puis résumé structuré Mistral AI.
-
-La publication Notion n’est pas encore implémentée.
+deux locuteurs, résumé structuré Mistral AI, puis publication idempotente dans
+une sous-page Notion.
 
 ## Lancer en local
 
@@ -27,6 +26,7 @@ BLOB_READ_WRITE_TOKEN=vercel_blob_rw_...
 ASSEMBLYAI_API_KEY=...
 MISTRAL_API_KEY=...
 MISTRAL_MODEL=mistral-large-latest
+NOTION_TOKEN=...
 ```
 
 Puis démarrer le serveur :
@@ -38,7 +38,7 @@ npm run dev -- --hostname 0.0.0.0 --port 43127
 Ouvrir <http://localhost:43127>. `localhost` est accepté comme contexte
 sécurisé pour le micro ; tout accès depuis un téléphone doit utiliser HTTPS.
 
-## Vérifier les jalons 2 et 3
+## Vérifier le parcours
 
 1. Se connecter, ouvrir « Nouvel entretien », remplir le contexte et cocher le
    consentement.
@@ -59,6 +59,9 @@ sécurisé pour le micro ; tout accès depuis un téléphone doit utiliser HTTPS
 11. Vérifier les questions horodatées, points clés et actions ; recharger la
     page et confirmer que le résumé est toujours présent.
 12. En cas d’erreur ou de délai Mistral, relancer uniquement l’étape résumé.
+13. Choisir la page Notion parente, publier, puis ouvrir le lien de succès.
+14. Couper le réseau pendant la publication et réessayer : la même page doit
+    être réutilisée à partir du dernier lot confirmé.
 
 Pour la validation longue, enregistrer 70–90 minutes sur iPhone 13 Pro / iOS 27
 dans Safari puis refaire le test dans la PWA installée sur l’écran d’accueil.
@@ -75,7 +78,6 @@ npm run build
 ```
 
 Après copie de la transcription dans IndexedDB, l’application supprime le
-transcript AssemblyAI puis le Blob distant. L’audio et le résultat locaux ne
-sont effacés qu’après une suppression manuelle dans cette version ; la future
-publication Notion déclenchera aussi ce nettoyage local après son succès.
+transcript AssemblyAI puis le Blob distant. Le nettoyage automatique des
+données locales après publication reste volontairement hors de ce jalon.
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -30,12 +30,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { NotionPagePicker } from "@/features/notion/page-picker";
 import { useRecorder } from "@/features/recorder/use-recorder";
 import {
   formatDuration,
   formatFileSize,
 } from "@/features/recorder/recorder-utils";
 import { deleteLocalRecording } from "@/lib/indexed-db/recordings";
+import type { NotionPageChoice } from "@/lib/notion/types";
 
 function FlowSteps({ active }: { active: 1 | 2 | 3 }) {
   return (
@@ -70,6 +72,7 @@ export function RecorderFlow() {
   const recorder = useRecorder();
   const [intervieweeName, setIntervieweeName] = useState("");
   const [topic, setTopic] = useState("");
+  const [notionParent, setNotionParent] = useState<NotionPageChoice>();
   const [consent, setConsent] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -88,7 +91,7 @@ export function RecorderFlow() {
   );
 
   async function begin() {
-    if (!consent) {
+    if (!consent || !notionParent) {
       return;
     }
 
@@ -96,8 +99,14 @@ export function RecorderFlow() {
       consent: true,
       intervieweeName: intervieweeName.trim() || undefined,
       topic: topic.trim() || undefined,
+      notionParentPageId: notionParent.id,
+      notionParentPageTitle: notionParent.title,
     });
   }
+
+  const chooseNotionParent = useCallback((page: NotionPageChoice) => {
+    setNotionParent(page);
+  }, []);
 
   async function restart() {
     if (!recorder.result) {
@@ -173,6 +182,11 @@ export function RecorderFlow() {
                 />
               </div>
 
+              <NotionPagePicker
+                onChange={chooseNotionParent}
+                value={notionParent}
+              />
+
               <div className="rounded-2xl border bg-muted/40 p-4">
                 <label
                   className="flex cursor-pointer items-start gap-3"
@@ -202,7 +216,9 @@ export function RecorderFlow() {
 
               <Button
                 className="h-12 w-full rounded-xl text-base"
-                disabled={!consent || recorder.phase === "requesting"}
+                disabled={
+                  !consent || !notionParent || recorder.phase === "requesting"
+                }
                 onClick={begin}
               >
                 <Mic aria-hidden="true" />

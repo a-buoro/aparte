@@ -1,18 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   CloudUpload,
+  ExternalLink,
   FileAudio2,
   FileSearch,
   LoaderCircle,
   NotebookTabs,
+  PartyPopper,
   RotateCw,
+  Send,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
@@ -24,6 +27,7 @@ import {
   deleteLocalRecording,
   finalizeRecording,
   getRecoveredRecording,
+  updateRecordingNotionParent,
 } from "@/lib/indexed-db/recordings";
 import type { RecoveredRecording } from "@/lib/indexed-db/types";
 import {
@@ -36,6 +40,9 @@ import { useTranscriptionJob } from "@/features/transcription/use-transcription-
 import { SummaryControls } from "@/features/summaries/summary-controls";
 import { SummaryPreview } from "@/features/summaries/summary-preview";
 import { useSummaryJob } from "@/features/summaries/use-summary-job";
+import { NotionPagePicker } from "@/features/notion/page-picker";
+import { useNotionPublication } from "@/features/notion/use-notion-publication";
+import type { NotionPageChoice } from "@/lib/notion/types";
 import { cn } from "@/lib/utils";
 
 export function RecoveredRecordingView({ localId }: { localId: string }) {
@@ -45,7 +52,14 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
   const [wasInterrupted, setWasInterrupted] = useState(false);
   const [audioUrl, setAudioUrl] = useState("");
   const [error, setError] = useState("");
+  const [notionParent, setNotionParent] = useState<NotionPageChoice>();
   const summary = useSummaryJob({
+    localId,
+    job: transcription.job,
+    recording: recovered?.recording,
+    onJobChange: transcription.refresh,
+  });
+  const notion = useNotionPublication({
     localId,
     job: transcription.job,
     recording: recovered?.recording,
@@ -79,6 +93,15 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
           setWasInterrupted(interrupted);
           setRecovered(value);
           setAudioUrl(url);
+          if (
+            value.recording.notionParentPageId &&
+            value.recording.notionParentPageTitle
+          ) {
+            setNotionParent({
+              id: value.recording.notionParentPageId,
+              title: value.recording.notionParentPageTitle,
+            });
+          }
         }
       } catch (loadError) {
         if (!cancelled) {
@@ -112,6 +135,17 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
     await deleteLocalRecording(localId);
     router.push("/");
   }
+
+  const chooseNotionParent = useCallback(
+    async (page: NotionPageChoice) => {
+      const recording = await updateRecordingNotionParent(localId, page);
+      setNotionParent(page);
+      setRecovered((current) =>
+        current ? { ...current, recording } : current,
+      );
+    },
+    [localId],
+  );
 
   if (error) {
     return (
@@ -151,6 +185,57 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
           L’audio existe encore, mais son état de traitement est absent.
         </AlertDescription>
       </Alert>
+    );
+  }
+
+  if (job.stage === "done") {
+    const notionUrl =
+      job.notionPageUrl ||
+      (job.notionPageId
+        ? `https://www.notion.so/${job.notionPageId.replaceAll("-", "")}`
+        : undefined);
+
+    return (
+      <div className="mx-auto max-w-2xl space-y-5">
+        <ProcessingStepper stage="done" uploadProgress={100} />
+        <Card className="rounded-3xl py-8 text-center">
+          <CardContent className="space-y-5 px-6">
+            <span className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+              <PartyPopper aria-hidden="true" className="size-8" />
+            </span>
+            <div>
+              <CardTitle className="text-2xl">Publié dans Notion</CardTitle>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                La sous-page contient le résumé, les actions et la
+                transcription complète.
+              </p>
+            </div>
+            {notionUrl ? (
+              <a
+                className={cn(
+                  buttonVariants({ size: "lg" }),
+                  "h-12 w-full rounded-xl",
+                )}
+                href={notionUrl}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Ouvrir la page Notion
+                <ExternalLink aria-hidden="true" />
+              </a>
+            ) : null}
+            <Link
+              className={cn(
+                buttonVariants({ variant: "outline", size: "lg" }),
+                "h-12 w-full rounded-xl",
+              )}
+              href="/entretiens/nouveau"
+            >
+              Nouvel entretien
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
@@ -354,14 +439,47 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
           {job.stage === "publishing" && job.summary ? (
             <>
               <SummaryPreview summary={job.summary} />
-              <Alert className="rounded-2xl border-primary/20 bg-primary/5">
-                <NotebookTabs />
-                <AlertTitle>Résumé conservé sur cet appareil</AlertTitle>
-                <AlertDescription>
-                  La publication Notion n’est pas encore disponible. Le résumé
-                  reste dans IndexedDB après rechargement.
-                </AlertDescription>
-              </Alert>
+              <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
+                <Alert className="border-primary/20 bg-primary/5">
+                  <NotebookTabs />
+                  <AlertTitle>Dernière étape : Notion</AlertTitle>
+                  <AlertDescription>
+                    Une sous-page datée sera créée sous la page parente
+                    sélectionnée. Une reprise réutilise toujours la même page.
+                  </AlertDescription>
+                </Alert>
+                <NotionPagePicker
+                  onChange={chooseNotionParent}
+                  value={notionParent}
+                />
+                <Button
+                  className="h-12 w-full rounded-xl text-base"
+                  disabled={!notionParent || notion.busy}
+                  onClick={notion.run}
+                >
+                  {notion.busy ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="animate-spin"
+                    />
+                  ) : job.error?.step === "notion" ? (
+                    <RotateCw aria-hidden="true" />
+                  ) : (
+                    <Send aria-hidden="true" />
+                  )}
+                  {notion.busy
+                    ? "Publication par lots…"
+                    : job.error?.step === "notion"
+                      ? "Réessayer uniquement Notion"
+                      : "Publier dans Notion"}
+                </Button>
+                {job.notionPageId && job.error?.step === "notion" ? (
+                  <p className="text-center text-xs text-muted-foreground">
+                    La page existe déjà : la reprise continue après le dernier
+                    lot confirmé, sans en créer une autre.
+                  </p>
+                ) : null}
+              </section>
             </>
           ) : null}
 

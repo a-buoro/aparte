@@ -12,6 +12,7 @@ import type {
   InterviewSummary,
   SummaryLanguagePreference,
 } from "@/lib/summaries/schema";
+import type { NotionPageChoice } from "@/lib/notion/types";
 
 interface ApartesDatabase extends DBSchema {
   recordings: {
@@ -134,6 +135,27 @@ export async function updateRecordingStatus(
   });
 }
 
+export async function updateRecordingNotionParent(
+  localId: string,
+  page: NotionPageChoice,
+) {
+  const db = await database();
+  const recording = await db.get("recordings", localId);
+
+  if (!recording) {
+    throw new Error("Enregistrement local introuvable.");
+  }
+
+  const updated: Recording = {
+    ...recording,
+    notionParentPageId: page.id,
+    notionParentPageTitle: page.title,
+    updatedAt: Date.now(),
+  };
+  await db.put("recordings", updated);
+  return updated;
+}
+
 export async function finalizeRecording(localId: string, durationMs: number) {
   const db = await database();
   const transaction = db.transaction(["recordings", "jobs"], "readwrite");
@@ -252,6 +274,44 @@ export async function saveSummaryResult(
     summary,
     summaryLanguagePreference: languagePreference,
     summaryGeneratedAt: Date.now(),
+    error: undefined,
+  });
+}
+
+export async function saveNotionPage(
+  localId: string,
+  page: { pageId: string; pageUrl?: string },
+) {
+  return updateRecordingJob(localId, {
+    stage: "publishing",
+    notionPageId: page.pageId,
+    notionPageUrl: page.pageUrl,
+    error: undefined,
+  });
+}
+
+export async function saveNotionBatchProgress(
+  localId: string,
+  batchIndex: number,
+  toggleBlockId?: string,
+) {
+  const job = await getRecordingJob(localId);
+  return updateRecordingJob(localId, {
+    stage: "publishing",
+    notionLastAppendedBatchIndex: batchIndex,
+    notionTranscriptToggleId:
+      toggleBlockId ?? job?.notionTranscriptToggleId,
+    error: undefined,
+  });
+}
+
+export async function completeNotionPublication(
+  localId: string,
+  pageUrl: string,
+) {
+  return updateRecordingJob(localId, {
+    stage: "done",
+    notionPageUrl: pageUrl,
     error: undefined,
   });
 }

@@ -13,6 +13,7 @@
   "dependencies": {
     "@base-ui/react": "^1.8.0",
     "@mistralai/mistralai": "^2.7.0",
+    "@notionhq/client": "^5.26.0",
     "@vercel/blob": "^2.8.0",
     "assemblyai": "^4.41.2",
     "class-variance-authority": "^0.7.1",
