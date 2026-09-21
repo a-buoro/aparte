@@ -136,12 +136,20 @@ describe("dépôt IndexedDB", () => {
       recording.localId,
       "https://www.notion.so/Page-333",
     );
-    expect(await getRecordingJob(recording.localId)).toMatchObject({
+    const receipt = await getRecordingJob(recording.localId);
+    expect(receipt).toMatchObject({
       stage: "done",
       notionPageUrl: "https://www.notion.so/Page-333",
+      notionPageId: "33333333-3333-3333-3333-333333333333",
+      cleanupPending: { blob: false, transcript: false },
     });
+    expect(receipt?.blobUrl).toBeUndefined();
+    expect(receipt?.transcriptId).toBeUndefined();
+    expect(receipt?.utterances).toBeUndefined();
+    expect(receipt?.summary).toBeUndefined();
+    expect(await getRecoveredRecording(recording.localId)).toBeUndefined();
 
     await deleteLocalRecording(recording.localId);
-    expect(await getRecoveredRecording(recording.localId)).toBeUndefined();
+    expect(await getRecordingJob(recording.localId)).toBeUndefined();
   });
 });

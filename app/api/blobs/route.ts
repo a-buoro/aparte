@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { apiError, authorizeApiRequest } from "@/lib/auth/api";
+import { blobCommandOptions } from "@/lib/blob/credentials";
 import { blobUrlSchema } from "@/lib/schemas/transcription";
 
 const deleteBlobSchema = z.object({
@@ -17,8 +18,8 @@ export async function DELETE(request: NextRequest) {
     return unauthorized;
   }
 
-  const token = process.env.BLOB_READ_WRITE_TOKEN;
-  if (!token) {
+  const options = blobCommandOptions();
+  if (!options) {
     return apiError(
       "BLOB_NOT_CONFIGURED",
       "Le stockage audio n’est pas encore configuré.",
@@ -34,7 +35,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    await del(parsed.data.blobUrl, { token });
+    await del(parsed.data.blobUrl, options);
     return new NextResponse(null, { status: 204 });
   } catch {
     return apiError(

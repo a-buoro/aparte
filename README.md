@@ -1,72 +1,151 @@
-# Aparté — enregistreur d’entretiens
+# Aparté — entretiens, transcription, résumé, Notion
 
-Application mobile-first pour enregistrer un entretien et conserver chaque
-tranche audio dans IndexedDB. Cette version couvre les jalons 1 à 5 :
-authentification par mot de passe, préparation RGPD, enregistrement robuste,
-pause/reprise, vumètre, wake lock, lecture finale et récupération locale après
-rechargement, upload direct vers Vercel Blob et transcription AssemblyAI avec
-deux locuteurs, résumé structuré Mistral AI, puis publication idempotente dans
-une sous-page Notion.
+Application mobile-first pour enregistrer un entretien en tête-à-tête, le
+transcrire avec deux locuteurs, en produire un résumé structuré, puis créer
+une sous-page Notion. L’audio est d’abord conservé dans IndexedDB. Il n’est
+envoyé qu’après validation, directement du navigateur vers Vercel Blob, sans
+traverser une fonction Next.js.
 
 ## Lancer en local
 
-Prérequis : Node.js 20.9 ou plus récent et un navigateur autorisant le micro.
+Prérequis : Node.js 20.9 ou plus récent.
 
 ```bash
 npm install
 cp .env.example .env.local
 ```
 
-Renseigner au minimum :
-
-```dotenv
-APP_PASSWORD=un-mot-de-passe-solide
-SESSION_SECRET=une-valeur-aleatoire-d-au-moins-32-caracteres
-BLOB_READ_WRITE_TOKEN=vercel_blob_rw_...
-ASSEMBLYAI_API_KEY=...
-MISTRAL_API_KEY=...
-MISTRAL_MODEL=mistral-large-latest
-NOTION_TOKEN=...
-```
-
-Puis démarrer le serveur :
+Renseigner les variables décrites ci-dessous, puis :
 
 ```bash
 npm run dev -- --hostname 0.0.0.0 --port 43127
 ```
 
-Ouvrir <http://localhost:43127>. `localhost` est accepté comme contexte
-sécurisé pour le micro ; tout accès depuis un téléphone doit utiliser HTTPS.
+Ouvrir <http://localhost:43127>. `localhost` est un contexte sécurisé pour le
+micro. Depuis un téléphone, l’adresse doit être en HTTPS.
 
-## Vérifier le parcours
+## Variables d’environnement
 
-1. Se connecter, ouvrir « Nouvel entretien », remplir le contexte et cocher le
-   consentement.
-2. Autoriser le micro, parler et vérifier que le vumètre et le chrono réagissent.
-3. Mettre en pause, reprendre, puis passer brièvement l’app en arrière-plan.
-4. Revenir dans l’app, vérifier l’alerte, terminer et écouter l’audio.
-5. Recharger l’accueil : l’entretien doit être proposé dans « Entretiens à
-   reprendre ».
-6. Ouvrir l’entretien, vérifier la lecture puis choisir « Envoyer et
-   transcrire ».
-7. Vérifier la progression réelle de l’upload, l’attente de transcription puis
-   l’aperçu par locuteur.
-8. Inverser « Interviewer » et « Interviewé », recharger la page et vérifier que
-   l’aperçu et les rôles sont conservés.
-9. Couper le réseau pendant un upload : « Réessayer l’envoi complet » doit
-   repartir du Blob reconstruit depuis IndexedDB.
-10. Choisir Auto, Français ou English, puis générer le résumé structuré.
-11. Vérifier les questions horodatées, points clés et actions ; recharger la
-    page et confirmer que le résumé est toujours présent.
-12. En cas d’erreur ou de délai Mistral, relancer uniquement l’étape résumé.
-13. Choisir la page Notion parente, publier, puis ouvrir le lien de succès.
-14. Couper le réseau pendant la publication et réessayer : la même page doit
-    être réutilisée à partir du dernier lot confirmé.
+| Variable | Rôle |
+| --- | --- |
+| `APP_PASSWORD` | Mot de passe unique de l’application |
+| `SESSION_SECRET` | Signature du cookie de session, au moins 32 caractères aléatoires |
+| `ASSEMBLYAI_API_KEY` | Transcription et diarisation |
+| `MISTRAL_API_KEY` | Résumé structuré |
+| `MISTRAL_MODEL` | Facultatif, défaut `mistral-large-latest` |
+| `NOTION_TOKEN` | Jeton de l’intégration interne Notion |
+| `BLOB_READ_WRITE_TOKEN` | Jeton du store Blob, requis pour l’envoi depuis le navigateur |
+| `BLOB_STORE_ID` | Identifiant du store, posé par Vercel quand le store est relié au projet |
+| `CRON_SECRET` | Secret du nettoyage quotidien, au moins 16 caractères aléatoires |
 
-Pour la validation longue, enregistrer 70–90 minutes sur iPhone 13 Pro / iOS 27
-dans Safari puis refaire le test dans la PWA installée sur l’écran d’accueil.
-Garder l’écran allumé et l’app au premier plan : iOS ne garantit pas le maintien
-du micro en arrière-plan.
+À copier dans Preview et Production. Un projet Vercel de test, distinct de la
+production, est préférable.
+
+## Informer la personne interviewée
+
+Avant l’enregistrement, une case est obligatoire :
+
+> J'ai informé l'interviewé que l'entretien est enregistré, transcrit et résumé par des outils automatisés, et il/elle a donné son accord.
+
+L’écran précise aussi les prestataires : Vercel (audio temporaire), AssemblyAI
+(transcription), Mistral AI (résumé) et Notion (résultat). L’audio est supprimé
+des serveurs après transcription. Certains de ces prestataires sont hors de
+l’Union européenne.
+
+## Notion
+
+1. Créer une intégration **interne** sur [Notion](https://www.notion.so/my-integrations).
+2. Lui donner les capacités **Read content** et **Insert content**.
+3. Copier le jeton interne dans `NOTION_TOKEN`.
+4. Ouvrir la page parente dans Notion, menu `…`, **Connexions** / **Ajouter des connexions**, et partager cette page avec l’intégration.
+
+Sans ce partage, la recherche ne voit pas la page et la création de sous-page
+échoue. La publication reprend au dernier lot confirmé, sans créer de doublon.
+
+## AssemblyAI
+
+Le serveur envoie l’URL Blob à AssemblyAI avec deux locuteurs attendus et une
+détection français / anglais. Dès que la transcription est copiée dans
+IndexedDB, l’application demande sa suppression chez AssemblyAI.
+
+## Mistral AI
+
+Le résumé passe par l’API Mistral, modèle `MISTRAL_MODEL` ou
+`mistral-large-latest`. La route `/api/summaries` fixe `maxDuration = 300`,
+compatible avec le plan Vercel Hobby et Fluid Compute. En cas de délai ou
+d’erreur, seul le résumé est relancé : l’audio local n’est pas réenregistré.
+
+## Vercel Blob public — compromis assumé
+
+Le store est **public**. Une URL Blob n’est pas une autorisation : toute
+personne qui l’obtient peut télécharger l’audio tant qu’il existe.
+
+Parades retenues :
+
+- nom de fichier sans donnée personnelle, avec suffixe aléatoire ;
+- l’URL n’est jamais écrite dans les journaux, pas plus que l’audio, la
+  transcription ou le résumé ;
+- suppression dès que la transcription est récupérée ;
+- Cron quotidien qui efface les audios orphelins de plus de 24 heures.
+
+## Nettoyage
+
+- Après transcription : Blob et transcript AssemblyAI.
+- Après succès Notion : audio, transcription et résumé retirés d’IndexedDB. Un
+  reçu local garde seulement le lien de la page.
+- Suppression manuelle : efface les données locales et tente la suppression
+  distante si elle est encore en attente.
+- Chaque jour en production : `/api/cron/cleanup-blobs` liste les objets
+  `interviews/` et supprime ceux dont `uploadedAt` a plus de 24 heures. Les
+  envois encore en cours sont conservés.
+
+## Cron Vercel (Hobby)
+
+Le fichier `vercel.json` déclare un seul passage par jour, à 4 h UTC :
+
+```json
+{ "path": "/api/cron/cleanup-blobs", "schedule": "0 4 * * *" }
+```
+
+Sur le plan Hobby, une expression plus fréquente est refusée au déploiement.
+Vercel peut déclencher ce Cron n’importe quand entre 4:00 et 4:59 UTC. Les
+Crons ne s’exécutent que sur le déploiement de **production**.
+
+`CRON_SECRET` doit être une chaîne aléatoire d’au moins 16 caractères. Quand
+cette variable existe, Vercel appelle la route avec
+`Authorization: Bearer <CRON_SECRET>`. Sans secret, ou avec un jeton incorrect,
+la route ne supprime rien. Documentation :
+[Cron Jobs](https://vercel.com/docs/cron-jobs),
+[limites Hobby](https://vercel.com/docs/cron-jobs/usage-and-pricing),
+[sécuriser un Cron](https://vercel.com/docs/cron-jobs/manage-cron-jobs).
+
+## Déployer sur Vercel Hobby
+
+1. Importer le projet et choisir le plan Hobby.
+2. Créer un store **Blob public** et le relier au projet. Vercel ajoute
+   `BLOB_READ_WRITE_TOKEN` et `BLOB_STORE_ID`.
+3. Ajouter les autres variables en Production, et en Preview si besoin.
+4. Générer `CRON_SECRET` (16 caractères ou plus) et l’enregistrer avant le
+   déploiement de production.
+5. Déployer. La route de résumé garde `maxDuration = 300`. Le Cron apparaît
+   dans les paramètres du projet après le déploiement de production.
+6. Ouvrir l’URL HTTPS, se connecter, puis faire un essai court avant un
+   entretien long.
+
+L’audio ne passe jamais dans le corps d’une fonction : le navigateur l’envoie
+à Blob, et le serveur ne reçoit que l’URL.
+
+## iPhone 13 Pro / iOS 27
+
+1. Ouvrir l’URL de production dans **Safari**, se connecter, enregistrer un
+   entretien court, puis vérifier pause, reprise et lecture.
+2. Dans Safari : Partager, puis **Sur l’écran d’accueil**. L’application
+   s’installe en PWA (`Aparté`, affichage `standalone`), sans service worker.
+3. Relancer le parcours depuis l’icône de l’écran d’accueil.
+4. Pour un enregistrement de 70 à 90 minutes, garder l’écran allumé et
+   l’application au premier plan. iOS peut couper le micro en arrière-plan ;
+   l’application prévient, sans le promettre, et conserve les tranches déjà
+   reçues.
 
 ## Qualité
 
@@ -77,7 +156,5 @@ npm test
 npm run build
 ```
 
-Après copie de la transcription dans IndexedDB, l’application supprime le
-transcript AssemblyAI puis le Blob distant. Le nettoyage automatique des
-données locales après publication reste volontairement hors de ce jalon.
-
+En cas d’échec d’une étape, le message indique laquelle relancer. L’audio
+déjà enregistré reste sur l’appareil.

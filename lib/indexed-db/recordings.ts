@@ -309,11 +309,43 @@ export async function completeNotionPublication(
   localId: string,
   pageUrl: string,
 ) {
-  return updateRecordingJob(localId, {
+  const db = await database();
+  const existing = await db.get("jobs", localId);
+
+  if (!existing) {
+    throw new Error("Traitement local introuvable.");
+  }
+
+  const now = Date.now();
+  const transaction = db.transaction(
+    ["recordings", "chunks", "jobs"],
+    "readwrite",
+  );
+  const chunkKeys = await transaction
+    .objectStore("chunks")
+    .index("by-recording")
+    .getAllKeys(localId);
+
+  await Promise.all(
+    chunkKeys.map((key) => transaction.objectStore("chunks").delete(key)),
+  );
+  await transaction.objectStore("recordings").delete(localId);
+  const receipt: RecordingJob = {
+    localId,
     stage: "done",
+    updatedAt: now,
+    speakerRolesSwapped: false,
+    notionPageId: existing.notionPageId,
     notionPageUrl: pageUrl,
-    error: undefined,
-  });
+    notionLastAppendedBatchIndex: existing.notionLastAppendedBatchIndex,
+    cleanupPending: {
+      blob: false,
+      transcript: false,
+    },
+  };
+  await transaction.objectStore("jobs").put(receipt);
+  await transaction.done;
+  return receipt;
 }
 
 export async function deleteLocalRecording(localId: string) {

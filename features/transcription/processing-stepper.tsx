@@ -48,7 +48,11 @@ export function ProcessingStepper({
         {steps.map(({ key, label, icon: Icon }, index) => {
           const state = stepState(stage, key);
           return (
-            <li className="relative flex flex-col items-center text-center" key={key}>
+            <li
+              aria-current={state === "active" ? "step" : undefined}
+              className="relative flex min-w-0 flex-col items-center text-center"
+              key={key}
+            >
               {index > 0 ? (
                 <span
                   aria-hidden="true"
@@ -75,7 +79,7 @@ export function ProcessingStepper({
                 )}
               </span>
               <span
-                className={`mt-2 text-xs font-medium ${
+                className={`mt-2 text-[0.65rem] font-medium leading-tight sm:text-xs ${
                   state === "active" ? "text-foreground" : "text-muted-foreground"
                 }`}
               >

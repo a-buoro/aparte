@@ -93,7 +93,11 @@ export function NotionPagePicker({
 
   return (
     <div className="space-y-3">
-      <Label>Page Notion parente</Label>
+      <Label
+        htmlFor={value && !editing ? undefined : "notion-parent-search"}
+      >
+        Page Notion parente
+      </Label>
 
       {value && !editing ? (
         <div className="flex items-center gap-3 rounded-xl border bg-muted/40 p-3">
@@ -109,6 +113,7 @@ export function NotionPagePicker({
           <Button
             aria-label="Changer de page Notion"
             onClick={() => setEditing(true)}
+            className="size-11"
             size="icon"
             type="button"
             variant="ghost"
@@ -127,6 +132,7 @@ export function NotionPagePicker({
           >
             <Input
               aria-label="Rechercher une page Notion"
+              id="notion-parent-search"
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Rechercher par titre"
               value={query}
@@ -134,13 +140,14 @@ export function NotionPagePicker({
             <Button
               aria-label="Lancer la recherche Notion"
               disabled={loading}
-              size="icon-lg"
+              className="size-11"
+              size="icon"
               type="submit"
             >
               {loading ? (
-                <LoaderCircle className="animate-spin" />
+                <LoaderCircle aria-hidden="true" className="animate-spin" />
               ) : (
-                <Search />
+                <Search aria-hidden="true" />
               )}
             </Button>
           </form>
@@ -161,7 +168,7 @@ export function NotionPagePicker({
             <div className="max-h-64 space-y-1 overflow-y-auto">
               {pages.map((page) => (
                 <button
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+                  className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
                   key={page.id}
                   onClick={() => select(page)}
                   type="button"

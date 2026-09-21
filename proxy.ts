@@ -8,6 +8,8 @@ const PUBLIC_PATHS = new Set([
   // La route valide la session pour les jetons navigateur ; le callback signé
   // de Vercel Blob ne transporte pas le cookie utilisateur.
   "/api/blob/upload",
+  // Vercel Cron n’envoie pas le cookie de session. La route exige CRON_SECRET.
+  "/api/cron/cleanup-blobs",
 ]);
 
 export async function proxy(request: NextRequest) {

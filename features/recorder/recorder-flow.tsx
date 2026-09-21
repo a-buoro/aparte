@@ -36,7 +36,7 @@ import {
   formatDuration,
   formatFileSize,
 } from "@/features/recorder/recorder-utils";
-import { deleteLocalRecording } from "@/lib/indexed-db/recordings";
+import { discardInterview } from "@/features/recorder/discard-interview";
 import type { NotionPageChoice } from "@/lib/notion/types";
 
 function FlowSteps({ active }: { active: 1 | 2 | 3 }) {
@@ -54,6 +54,7 @@ function FlowSteps({ active }: { active: 1 | 2 | 3 }) {
               }`}
             />
             <span
+              aria-current={selected ? "step" : undefined}
               className={`text-xs font-medium ${
                 selected ? "text-foreground" : "text-muted-foreground"
               }`}
@@ -123,7 +124,7 @@ export function RecorderFlow() {
 
     setDeleting(true);
     try {
-      await deleteLocalRecording(recorder.result.recording.localId);
+      await discardInterview(recorder.result.recording.localId);
       recorder.reset();
     } finally {
       setDeleting(false);
@@ -156,8 +157,8 @@ export function RecorderFlow() {
                 Quelques repères avant de lancer
               </CardTitle>
               <CardDescription className="text-base leading-6">
-                Ces informations restent sur cet appareil pendant les deux
-                premiers jalons.
+                Le nom et le sujet restent sur cet appareil jusqu’à la
+                publication dans Notion.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5 px-6">
@@ -249,8 +250,8 @@ export function RecorderFlow() {
               <h2 className="font-semibold">Stockage local résilient</h2>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 Une tranche audio est sauvegardée environ toutes les 10
-                secondes. Elle n’est supprimée qu’après publication future dans
-                Notion ou par une action manuelle.
+                secondes. Elle est supprimée après la publication Notion, ou
+                tout de suite si tu choisis de l’effacer.
               </p>
             </div>
           </div>
@@ -361,7 +362,7 @@ export function RecorderFlow() {
                 </Button>
               </div>
               <p className="mt-5 text-xs text-muted-foreground">
-                Sauvegarde locale par tranches • aucun envoi externe
+                Sauvegarde locale par tranches • aucun envoi avant validation
               </p>
             </CardContent>
           </Card>
@@ -381,7 +382,13 @@ export function RecorderFlow() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5 px-6">
-              <audio className="w-full" controls preload="metadata" src={audioUrl}>
+              <audio
+                aria-label="Lecture de l’entretien enregistré"
+                className="w-full"
+                controls
+                preload="metadata"
+                src={audioUrl}
+              >
                 Ton navigateur ne peut pas lire cet audio.
               </audio>
 

@@ -151,7 +151,9 @@ export function useTranscriptionJob(localId: string) {
         latest = await updateRecordingJob(localId, {
           error: {
             code: "REMOTE_CLEANUP_FAILED",
-            message: `La copie distante ${failures.join(" et ")} reste à supprimer.`,
+            message: `La copie distante (${failures
+              .map((item) => (item === "audio" ? "l’audio" : "la transcription"))
+              .join(" et ")}) n’a pas pu être supprimée. Réessaie cette étape sans réenregistrer.`,
             retryable: true,
             step: "cleanup",
           },

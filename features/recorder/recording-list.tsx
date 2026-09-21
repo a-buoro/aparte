@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
@@ -14,10 +15,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  deleteLocalRecording,
-  listRecoverableRecordings,
-} from "@/lib/indexed-db/recordings";
+import { discardInterview } from "@/features/recorder/discard-interview";
+import { listRecoverableRecordings } from "@/lib/indexed-db/recordings";
 import type { Recording } from "@/lib/indexed-db/types";
 import {
   formatDuration,
@@ -26,6 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export function RecordingList() {
+  const router = useRouter();
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -73,13 +73,17 @@ export function RecordingList() {
 
   async function remove(recording: Recording) {
     const confirmed = window.confirm(
-      "Supprimer définitivement cet audio et toutes ses tranches locales ?",
+      "Supprimer définitivement cet entretien sur cet appareil ? L’audio, la transcription et le résumé locaux seront effacés.",
     );
     if (!confirmed) {
       return;
     }
 
-    await deleteLocalRecording(recording.localId);
+    const { remoteCleanupFailed } = await discardInterview(recording.localId);
+    if (remoteCleanupFailed) {
+      router.push("/?nettoyage=differe");
+      return;
+    }
     await load();
   }
 
@@ -156,7 +160,8 @@ export function RecordingList() {
                 <Button
                   aria-label="Supprimer cet enregistrement"
                   onClick={() => remove(recording)}
-                  size="icon-lg"
+                  className="size-11"
+                  size="icon"
                   variant="ghost"
                 >
                   <Trash2 aria-hidden="true" />

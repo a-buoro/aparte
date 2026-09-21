@@ -1,12 +1,18 @@
 import Link from "next/link";
-import { ArrowRight, HardDrive, Mic, ShieldCheck } from "lucide-react";
+import { ArrowRight, CloudUpload, HardDrive, Mic } from "lucide-react";
 
 import { AppShell } from "@/components/app-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { RecordingList } from "@/features/recorder/recording-list";
 import { cn } from "@/lib/utils";
 
-export default function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ nettoyage?: string }>;
+}) {
+  const { nettoyage } = await searchParams;
+
   return (
     <AppShell>
       <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-14">
@@ -16,7 +22,7 @@ export default function Home() {
             className="absolute -right-16 -top-16 size-56 rounded-full border-[36px] border-white/5"
           />
           <div className="relative max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary-foreground/65">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary-foreground/80">
               Carnet d’entretiens
             </p>
             <h1 className="mt-4 text-balance text-4xl font-semibold tracking-tight sm:text-5xl">
@@ -40,6 +46,16 @@ export default function Home() {
           </div>
         </section>
 
+        {nettoyage === "differe" ? (
+          <p
+            className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950"
+            role="status"
+          >
+            L’entretien a été retiré de cet appareil. Si une copie distante
+            existe encore, le nettoyage quotidien la supprime après 24 heures.
+          </p>
+        ) : null}
+
         <div className="mt-6 grid grid-cols-2 gap-3">
           <div className="rounded-2xl border bg-card p-4">
             <HardDrive className="size-5 text-primary" aria-hidden="true" />
@@ -49,10 +65,10 @@ export default function Home() {
             </p>
           </div>
           <div className="rounded-2xl border bg-card p-4">
-            <ShieldCheck className="size-5 text-primary" aria-hidden="true" />
-            <p className="mt-3 text-sm font-semibold">Aucun envoi externe</p>
+            <CloudUpload className="size-5 text-primary" aria-hidden="true" />
+            <p className="mt-3 text-sm font-semibold">Envoi après validation</p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Pendant ce jalon
+              L’audio ne quitte l’appareil que lorsque tu l’envoies
             </p>
           </div>
         </div>

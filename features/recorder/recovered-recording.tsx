@@ -23,13 +23,21 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { discardInterview } from "@/features/recorder/discard-interview";
 import {
-  deleteLocalRecording,
   finalizeRecording,
+  getRecordingJob,
   getRecoveredRecording,
   updateRecordingNotionParent,
 } from "@/lib/indexed-db/recordings";
-import type { RecoveredRecording } from "@/lib/indexed-db/types";
+import type {
+  RecordingJob,
+  RecoveredRecording,
+} from "@/lib/indexed-db/types";
+import {
+  retryHint,
+  stepErrorCopy,
+} from "@/features/transcription/step-errors";
 import {
   formatDuration,
   formatFileSize,
@@ -49,6 +57,7 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
   const router = useRouter();
   const transcription = useTranscriptionJob(localId);
   const [recovered, setRecovered] = useState<RecoveredRecording>();
+  const [receipt, setReceipt] = useState<RecordingJob>();
   const [wasInterrupted, setWasInterrupted] = useState(false);
   const [audioUrl, setAudioUrl] = useState("");
   const [error, setError] = useState("");
@@ -74,6 +83,11 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
       try {
         let value = await getRecoveredRecording(localId);
         if (!value) {
+          const published = await getRecordingJob(localId);
+          if (!cancelled && published?.stage === "done") {
+            setReceipt(published);
+            return;
+          }
           throw new Error("Cet enregistrement local n’existe plus.");
         }
         if (value.chunkCount === 0) {
@@ -126,14 +140,14 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
   async function remove() {
     if (
       !window.confirm(
-        "Supprimer définitivement cet audio et toutes ses tranches locales ?",
+        "Supprimer définitivement cet entretien sur cet appareil ? L’audio, la transcription et le résumé locaux seront effacés.",
       )
     ) {
       return;
     }
 
-    await deleteLocalRecording(localId);
-    router.push("/");
+    const { remoteCleanupFailed } = await discardInterview(localId);
+    router.push(remoteCleanupFailed ? "/?nettoyage=differe" : "/");
   }
 
   const chooseNotionParent = useCallback(
@@ -166,7 +180,7 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
     );
   }
 
-  if (!recovered || transcription.loading) {
+  if ((!recovered && !receipt) || (transcription.loading && !receipt)) {
     return (
       <div className="flex items-center gap-2 py-12 text-muted-foreground">
         <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
@@ -175,7 +189,7 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
     );
   }
 
-  const job = transcription.job;
+  const job = transcription.job ?? receipt;
   if (!job) {
     return (
       <Alert variant="destructive" className="rounded-2xl p-4">
@@ -207,7 +221,8 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
               <CardTitle className="text-2xl">Publié dans Notion</CardTitle>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 La sous-page contient le résumé, les actions et la
-                transcription complète.
+                transcription complète. L’audio, la transcription et le résumé
+                ont été retirés de cet appareil.
               </p>
             </div>
             {notionUrl ? (
@@ -236,6 +251,18 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
           </CardContent>
         </Card>
       </div>
+    );
+  }
+
+  if (!recovered) {
+    return (
+      <Alert variant="destructive" className="rounded-2xl p-4">
+        <AlertTriangle />
+        <AlertTitle>Récupération impossible</AlertTitle>
+        <AlertDescription>
+          Cet enregistrement local n’existe plus.
+        </AlertDescription>
+      </Alert>
     );
   }
 
@@ -269,7 +296,13 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-5 px-6">
-          <audio className="w-full" controls preload="metadata" src={audioUrl}>
+          <audio
+            aria-label="Lecture de l’entretien enregistré"
+            className="w-full"
+            controls
+            preload="metadata"
+            src={audioUrl}
+          >
             Ton navigateur ne peut pas lire cet audio.
           </audio>
 
@@ -358,12 +391,10 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
               variant={job.error.step === "cleanup" ? "default" : "destructive"}
             >
               <AlertTriangle />
-              <AlertTitle>
-                {job.error.step === "cleanup"
-                  ? "Résultat conservé, nettoyage à reprendre"
-                  : "Étape interrompue"}
-              </AlertTitle>
-              <AlertDescription>{job.error.message}</AlertDescription>
+              <AlertTitle>{stepErrorCopy[job.error.step].title}</AlertTitle>
+              <AlertDescription>
+                {job.error.message} {retryHint(job.error.retryable)}
+              </AlertDescription>
             </Alert>
           ) : null}
 
@@ -374,9 +405,11 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
               onClick={transcription.run}
             >
               <RotateCw aria-hidden="true" />
-              {job.error?.step === "upload"
-                ? "Réessayer l’envoi complet"
-                : "Reprendre la transcription"}
+              {job.error
+                ? stepErrorCopy[job.error.step].action
+                : job.stage === "uploading"
+                  ? stepErrorCopy.upload.action
+                  : stepErrorCopy.transcription.action}
             </Button>
           ) : null}
 
@@ -394,7 +427,7 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
                   variant="outline"
                 >
                   <RotateCw aria-hidden="true" />
-                  Réessayer le nettoyage distant
+                  {stepErrorCopy.cleanup.action}
                 </Button>
               ) : job.cleanupPending.blob ||
                 job.cleanupPending.transcript ? (
@@ -470,7 +503,7 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
                   {notion.busy
                     ? "Publication par lots…"
                     : job.error?.step === "notion"
-                      ? "Réessayer uniquement Notion"
+                      ? stepErrorCopy.notion.action
                       : "Publier dans Notion"}
                 </Button>
                 {job.notionPageId && job.error?.step === "notion" ? (

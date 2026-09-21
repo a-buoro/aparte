@@ -17,7 +17,7 @@ export default async function ConnexionPage({
   const { erreur } = await searchParams;
 
   return (
-    <main className="relative flex min-h-svh items-center justify-center overflow-hidden px-5 py-10">
+    <main className="relative flex min-h-svh items-center justify-center overflow-hidden px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))]">
       <div
         aria-hidden="true"
         className="absolute -right-28 -top-24 size-72 rounded-full bg-primary/10 blur-3xl"
