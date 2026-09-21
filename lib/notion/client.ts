@@ -110,6 +110,7 @@ export class NotionGateway {
       notionVersion: NOTION_VERSION,
       retry: false,
       timeoutMs: 30_000,
+      logger: () => undefined,
     });
   }
 
