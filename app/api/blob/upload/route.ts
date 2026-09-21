@@ -7,15 +7,6 @@ const AUDIO_PATH_PATTERN =
   /^interviews\/audio-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(webm|mp4)$/i;
 
 export async function POST(request: NextRequest) {
-  const token = process.env.BLOB_READ_WRITE_TOKEN;
-  if (!token) {
-    return apiError(
-      "BLOB_NOT_CONFIGURED",
-      "Le stockage audio n’est pas encore configuré.",
-      503,
-    );
-  }
-
   const body = (await request.json().catch(() => null)) as
     | HandleUploadBody
     | null;
@@ -31,6 +22,15 @@ export async function POST(request: NextRequest) {
     if (unauthorized) {
       return unauthorized;
     }
+  }
+
+  const token = process.env.BLOB_READ_WRITE_TOKEN;
+  if (!token) {
+    return apiError(
+      "BLOB_NOT_CONFIGURED",
+      "Le stockage audio n’est pas encore configuré.",
+      503,
+    );
   }
 
   try {
