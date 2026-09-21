@@ -29,6 +29,35 @@ export const interviewSummarySchema = z.object({
     .max(100),
 });
 
+// Le SDK Mistral rend les propriétés optionnelles obligatoires et nullables
+// dans son JSON Schema strict. Ce schéma d’échange est normalisé puis revalidé
+// avec interviewSummarySchema avant toute réponse serveur.
+export const mistralInterviewSummarySchema = z.object({
+  title: z.string().min(1).max(240),
+  language: summaryLanguageSchema,
+  interviewee: z.string().min(1).max(240).nullable(),
+  context_summary: z.string().min(1).max(8_000),
+  questions: z
+    .array(
+      z.object({
+        question: z.string().min(1).max(1_000),
+        summary: z.string().min(1).max(8_000),
+        start_ms: z.number().int().nonnegative(),
+      }),
+    )
+    .max(200),
+  key_points: z.array(z.string().min(1).max(2_000)).max(100),
+  action_items: z
+    .array(
+      z.object({
+        text: z.string().min(1).max(2_000),
+        owner: z.string().min(1).max(240).nullable(),
+        due: z.string().min(1).max(240).nullable(),
+      }),
+    )
+    .max(100),
+});
+
 export type InterviewSummary = z.infer<typeof interviewSummarySchema>;
 export type SummaryLanguagePreference = z.infer<
   typeof summaryLanguagePreferenceSchema

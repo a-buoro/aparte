@@ -7,6 +7,7 @@ import {
 } from "@/lib/summaries/provider";
 import {
   interviewSummarySchema,
+  mistralInterviewSummarySchema,
   type InterviewSummary,
   type SummaryRequest,
 } from "@/lib/summaries/schema";
@@ -193,7 +194,7 @@ export class MistralSummaryProvider implements SummaryProvider {
             { role: "system", content: system },
             { role: "user", content: user },
           ],
-          responseFormat: interviewSummarySchema,
+          responseFormat: mistralInterviewSummarySchema,
           temperature: 0,
           maxTokens,
         },
@@ -201,7 +202,19 @@ export class MistralSummaryProvider implements SummaryProvider {
       );
 
       const parsed = response.choices?.[0]?.message?.parsed;
-      const validated = interviewSummarySchema.safeParse(parsed);
+      const exchange = mistralInterviewSummarySchema.safeParse(parsed);
+      if (!exchange.success) {
+        throw new SummaryOutputError();
+      }
+      const validated = interviewSummarySchema.safeParse({
+        ...exchange.data,
+        interviewee: exchange.data.interviewee ?? undefined,
+        action_items: exchange.data.action_items.map((action) => ({
+          ...action,
+          owner: action.owner ?? undefined,
+          due: action.due ?? undefined,
+        })),
+      });
       if (!validated.success) {
         throw new SummaryOutputError();
       }
