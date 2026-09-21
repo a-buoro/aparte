@@ -392,19 +392,22 @@ export function RecorderFlow() {
 
               <Alert className="rounded-2xl">
                 <ShieldCheck />
-                <AlertTitle>Prêt pour la suite</AlertTitle>
+                <AlertTitle>Prêt pour l’envoi direct</AlertTitle>
                 <AlertDescription>
-                  L’envoi et la transcription arriveront au jalon 3. Pour
-                  l’instant, cet audio reste uniquement dans IndexedDB sur cet
-                  appareil.
+                  L’audio reste dans IndexedDB et sera envoyé directement vers
+                  Vercel Blob à l’étape suivante.
                 </AlertDescription>
               </Alert>
 
               <Button
                 className="h-12 w-full rounded-xl text-base"
-                onClick={() => router.push("/")}
+                onClick={() =>
+                  router.push(
+                    `/entretiens/${recorder.result?.recording.localId}`,
+                  )
+                }
               >
-                Conserver et revenir à l’accueil
+                Continuer vers l’envoi
               </Button>
               <Button
                 className="h-11 w-full rounded-xl"

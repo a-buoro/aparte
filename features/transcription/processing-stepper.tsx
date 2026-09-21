@@ -1,0 +1,86 @@
+import { Check, CloudUpload, FileSearch, MessagesSquare } from "lucide-react";
+
+import { Progress } from "@/components/ui/progress";
+import type { JobStage } from "@/lib/indexed-db/types";
+
+const steps = [
+  { key: "uploading", label: "Envoi", icon: CloudUpload },
+  { key: "transcribing", label: "Transcription", icon: FileSearch },
+  { key: "reviewing", label: "Aperçu", icon: MessagesSquare },
+] as const;
+
+function stepState(stage: JobStage, key: (typeof steps)[number]["key"]) {
+  if (stage === "recorded") {
+    return "upcoming";
+  }
+  if (key === "uploading") {
+    return stage === "uploading" ? "active" : "complete";
+  }
+  if (key === "transcribing") {
+    if (stage === "uploading") return "upcoming";
+    return stage === "transcribing" ? "active" : "complete";
+  }
+  return stage === "reviewing" ? "active" : "upcoming";
+}
+
+export function ProcessingStepper({
+  stage,
+  uploadProgress,
+}: {
+  stage: JobStage;
+  uploadProgress: number;
+}) {
+  return (
+    <div className="rounded-2xl border bg-card p-4 sm:p-5">
+      <ol className="grid grid-cols-3 gap-2" aria-label="Traitement de l’entretien">
+        {steps.map(({ key, label, icon: Icon }, index) => {
+          const state = stepState(stage, key);
+          return (
+            <li className="relative flex flex-col items-center text-center" key={key}>
+              {index > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className={`absolute right-1/2 top-4 h-px w-full ${
+                    state === "active" || state === "complete"
+                      ? "bg-primary"
+                      : "bg-border"
+                  }`}
+                />
+              ) : null}
+              <span
+                className={`relative z-10 flex size-9 items-center justify-center rounded-full border ${
+                  state === "complete"
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : state === "active"
+                      ? "border-primary bg-card text-primary ring-4 ring-primary/10"
+                      : "border-border bg-card text-muted-foreground"
+                }`}
+              >
+                {state === "complete" ? (
+                  <Check aria-hidden="true" className="size-4" />
+                ) : (
+                  <Icon aria-hidden="true" className="size-4" />
+                )}
+              </span>
+              <span
+                className={`mt-2 text-xs font-medium ${
+                  state === "active" ? "text-foreground" : "text-muted-foreground"
+                }`}
+              >
+                {label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+
+      {stage === "uploading" ? (
+        <Progress
+          aria-label="Progression de l’envoi"
+          className="mt-4"
+          value={uploadProgress}
+        />
+      ) : null}
+    </div>
+  );
+}

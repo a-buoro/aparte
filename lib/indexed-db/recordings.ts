@@ -6,6 +6,7 @@ import type {
   RecordingDraft,
   RecordingJob,
   RecoveredRecording,
+  TranscriptUtterance,
 } from "@/lib/indexed-db/types";
 
 interface ApartesDatabase extends DBSchema {
@@ -150,6 +151,7 @@ export async function finalizeRecording(localId: string, durationMs: number) {
     localId,
     stage: "recorded",
     updatedAt: now,
+    speakerRolesSwapped: false,
     notionLastAppendedBatchIndex: -1,
     cleanupPending: {
       blob: false,
@@ -189,6 +191,51 @@ export async function listRecoverableRecordings() {
 
 export async function getRecordingJob(localId: string) {
   return (await database()).get("jobs", localId);
+}
+
+export async function updateRecordingJob(
+  localId: string,
+  updates: Partial<Omit<RecordingJob, "localId">>,
+) {
+  const db = await database();
+  const job = await db.get("jobs", localId);
+
+  if (!job) {
+    throw new Error("Traitement local introuvable.");
+  }
+
+  const updated: RecordingJob = {
+    ...job,
+    ...updates,
+    localId,
+    updatedAt: Date.now(),
+    speakerRolesSwapped:
+      updates.speakerRolesSwapped ?? job.speakerRolesSwapped ?? false,
+    cleanupPending: updates.cleanupPending ?? job.cleanupPending,
+  };
+
+  await db.put("jobs", updated);
+  return updated;
+}
+
+export async function saveTranscriptionResult(
+  localId: string,
+  result: {
+    language: string;
+    utterances: TranscriptUtterance[];
+  },
+) {
+  return updateRecordingJob(localId, {
+    stage: "reviewing",
+    language: result.language,
+    utterances: result.utterances,
+    transcriptionStatus: undefined,
+    error: undefined,
+    cleanupPending: {
+      blob: true,
+      transcript: true,
+    },
+  });
 }
 
 export async function deleteLocalRecording(localId: string) {

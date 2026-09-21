@@ -9,6 +9,8 @@ import {
   finalizeRecording,
   getRecordingJob,
   getRecoveredRecording,
+  saveTranscriptionResult,
+  updateRecordingJob,
 } from "@/lib/indexed-db/recordings";
 
 describe("dépôt IndexedDB", () => {
@@ -49,8 +51,37 @@ describe("dépôt IndexedDB", () => {
     expect(await recovered?.blob.text()).toBe("premiersecond");
     expect(await getRecordingJob(recording.localId)).toMatchObject({
       stage: "recorded",
+      speakerRolesSwapped: false,
       notionLastAppendedBatchIndex: -1,
     });
+
+    await updateRecordingJob(recording.localId, {
+      stage: "transcribing",
+      blobUrl:
+        "https://store.public.blob.vercel-storage.com/audio-random.webm",
+      transcriptId: "transcript_123",
+      transcriptionStatus: "processing",
+      cleanupPending: { blob: true, transcript: false },
+    });
+    await saveTranscriptionResult(recording.localId, {
+      language: "fr",
+      utterances: [
+        {
+          speaker: "A",
+          text: "Bonjour",
+          start: 0,
+          end: 800,
+          confidence: 0.98,
+        },
+      ],
+    });
+    expect(await getRecordingJob(recording.localId)).toMatchObject({
+      stage: "reviewing",
+      language: "fr",
+      utterances: [{ speaker: "A", text: "Bonjour" }],
+      cleanupPending: { blob: true, transcript: true },
+    });
+    expect((await getRecoveredRecording(recording.localId))?.chunkCount).toBe(2);
 
     await deleteLocalRecording(recording.localId);
     expect(await getRecoveredRecording(recording.localId)).toBeUndefined();

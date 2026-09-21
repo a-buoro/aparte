@@ -6,8 +6,12 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
+  CheckCircle2,
+  CloudUpload,
   FileAudio2,
+  FileSearch,
   LoaderCircle,
+  RotateCw,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
@@ -25,10 +29,14 @@ import {
   formatDuration,
   formatFileSize,
 } from "@/features/recorder/recorder-utils";
+import { ProcessingStepper } from "@/features/transcription/processing-stepper";
+import { TranscriptPreview } from "@/features/transcription/transcript-preview";
+import { useTranscriptionJob } from "@/features/transcription/use-transcription-job";
 import { cn } from "@/lib/utils";
 
 export function RecoveredRecordingView({ localId }: { localId: string }) {
   const router = useRouter();
+  const transcription = useTranscriptionJob(localId);
   const [recovered, setRecovered] = useState<RecoveredRecording>();
   const [wasInterrupted, setWasInterrupted] = useState(false);
   const [audioUrl, setAudioUrl] = useState("");
@@ -114,12 +122,25 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
     );
   }
 
-  if (!recovered) {
+  if (!recovered || transcription.loading) {
     return (
       <div className="flex items-center gap-2 py-12 text-muted-foreground">
         <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
         Reconstruction des tranches audio…
       </div>
+    );
+  }
+
+  const job = transcription.job;
+  if (!job) {
+    return (
+      <Alert variant="destructive" className="rounded-2xl p-4">
+        <AlertTriangle />
+        <AlertTitle>Traitement local introuvable</AlertTitle>
+        <AlertDescription>
+          L’audio existe encore, mais son état de traitement est absent.
+        </AlertDescription>
+      </Alert>
     );
   }
 
@@ -135,6 +156,11 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
           </AlertDescription>
         </Alert>
       ) : null}
+
+      <ProcessingStepper
+        stage={job.stage}
+        uploadProgress={transcription.uploadProgress}
+      />
 
       <Card className="rounded-3xl py-6">
         <CardHeader className="px-6">
@@ -173,23 +199,140 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
             </div>
           </dl>
 
-          <Alert className="rounded-2xl">
-            <ShieldCheck />
-            <AlertTitle>Conservé sur cet appareil</AlertTitle>
-            <AlertDescription>
-              Cet audio attend le jalon 3 pour être envoyé et transcrit. Il
-              restera ici tant que tu ne le supprimes pas.
-            </AlertDescription>
-          </Alert>
+          {job.stage === "recorded" ? (
+            <>
+              <Alert className="rounded-2xl">
+                <ShieldCheck />
+                <AlertTitle>Prêt pour l’envoi</AlertTitle>
+                <AlertDescription>
+                  L’audio sera envoyé directement depuis ce navigateur vers
+                  Vercel Blob, sans traverser une fonction Next.js.
+                </AlertDescription>
+              </Alert>
+              <Button
+                className="h-12 w-full rounded-xl text-base"
+                disabled={transcription.busy}
+                onClick={transcription.run}
+              >
+                <CloudUpload aria-hidden="true" />
+                Envoyer et transcrire
+              </Button>
+            </>
+          ) : null}
+
+          {job.stage === "uploading" && !job.error ? (
+            <Alert className="rounded-2xl border-primary/20 bg-primary/5">
+              {transcription.busy ? (
+                <LoaderCircle className="animate-spin" />
+              ) : (
+                <CloudUpload />
+              )}
+              <AlertTitle>
+                {transcription.busy
+                  ? `Envoi direct — ${Math.round(transcription.uploadProgress)} %`
+                  : "Envoi prêt à reprendre"}
+              </AlertTitle>
+              <AlertDescription>
+                En cas de coupure, la reprise renvoie le fichier local complet.
+                Aucune reprise multipartielle n’est conservée.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {job.stage === "transcribing" && !job.error ? (
+            <Alert className="rounded-2xl border-primary/20 bg-primary/5">
+              <FileSearch
+                className={transcription.busy ? "animate-pulse" : ""}
+              />
+              <AlertTitle>
+                {transcription.busy
+                  ? "AssemblyAI transcrit l’entretien"
+                  : "Suivi de transcription en pause"}
+              </AlertTitle>
+              <AlertDescription>
+                Le statut est vérifié environ toutes les 5 secondes quand
+                l’app est visible. Le traitement peut prendre plusieurs
+                minutes.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {job.error ? (
+            <Alert
+              className="rounded-2xl"
+              variant={job.error.step === "cleanup" ? "default" : "destructive"}
+            >
+              <AlertTriangle />
+              <AlertTitle>
+                {job.error.step === "cleanup"
+                  ? "Résultat conservé, nettoyage à reprendre"
+                  : "Étape interrompue"}
+              </AlertTitle>
+              <AlertDescription>{job.error.message}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {job.stage !== "recorded" &&
+          job.stage !== "reviewing" &&
+          !transcription.busy ? (
+            <Button
+              className="h-12 w-full rounded-xl"
+              onClick={transcription.run}
+            >
+              <RotateCw aria-hidden="true" />
+              {job.error?.step === "upload"
+                ? "Réessayer l’envoi complet"
+                : "Reprendre la transcription"}
+            </Button>
+          ) : null}
+
+          {job.stage === "reviewing" ? (
+            <>
+              <TranscriptPreview
+                job={job}
+                onSwap={transcription.swapSpeakerRoles}
+              />
+              {job.error?.step === "cleanup" ? (
+                <Button
+                  className="h-11 w-full rounded-xl"
+                  disabled={transcription.busy}
+                  onClick={transcription.run}
+                  variant="outline"
+                >
+                  <RotateCw aria-hidden="true" />
+                  Réessayer le nettoyage distant
+                </Button>
+              ) : job.cleanupPending.blob ||
+                job.cleanupPending.transcript ? (
+                <Alert className="rounded-2xl">
+                  <LoaderCircle className="animate-spin" />
+                  <AlertTitle>Suppression des copies distantes</AlertTitle>
+                  <AlertDescription>
+                    Le résultat local est déjà conservé. L’audio et la
+                    transcription distants sont en cours d’effacement.
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <Alert className="rounded-2xl border-emerald-200 bg-emerald-50 text-emerald-950">
+                  <CheckCircle2 />
+                  <AlertTitle>Copies distantes supprimées</AlertTitle>
+                  <AlertDescription className="text-emerald-900/80">
+                    La transcription reste dans IndexedDB avec l’audio local
+                    pour la suite du parcours.
+                  </AlertDescription>
+                </Alert>
+              )}
+            </>
+          ) : null}
 
           <Link
             className={cn(
-              buttonVariants({ size: "lg" }),
-              "h-12 w-full rounded-xl",
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "h-11 w-full rounded-xl",
             )}
             href="/"
           >
-            Conserver et revenir à l’accueil
+            Revenir à l’accueil
           </Link>
           <Button
             className="h-11 w-full rounded-xl"

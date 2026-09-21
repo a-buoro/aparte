@@ -32,18 +32,31 @@ export type JobStage =
   | "publishing"
   | "done";
 
+export type TranscriptUtterance = {
+  speaker: string;
+  text: string;
+  start: number;
+  end: number;
+  confidence: number;
+};
+
 export type RecordingJob = {
   localId: string;
   stage: JobStage;
   updatedAt: number;
   blobUrl?: string;
   transcriptId?: string;
+  transcriptionStatus?: "queued" | "processing";
+  language?: string;
+  utterances?: TranscriptUtterance[];
+  speakerRolesSwapped: boolean;
   notionPageId?: string;
   notionLastAppendedBatchIndex: number;
   error?: {
     code: string;
     message: string;
     retryable: boolean;
+    step: "upload" | "transcription" | "cleanup";
   };
   cleanupPending: {
     blob: boolean;

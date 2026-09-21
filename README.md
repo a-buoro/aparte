@@ -1,13 +1,13 @@
 # Aparté — enregistreur d’entretiens
 
 Application mobile-first pour enregistrer un entretien et conserver chaque
-tranche audio dans IndexedDB. Cette version couvre les jalons 1 et 2 :
+tranche audio dans IndexedDB. Cette version couvre les jalons 1 à 3 :
 authentification par mot de passe, préparation RGPD, enregistrement robuste,
 pause/reprise, vumètre, wake lock, lecture finale et récupération locale après
-rechargement.
+rechargement, upload direct vers Vercel Blob et transcription AssemblyAI avec
+deux locuteurs.
 
-Elle n’appelle encore aucune API externe. L’upload, la transcription, le résumé
-Mistral AI et la publication Notion commencent aux jalons suivants.
+Le résumé Mistral AI et la publication Notion ne sont pas encore implémentés.
 
 ## Lancer en local
 
@@ -23,6 +23,8 @@ Renseigner au minimum :
 ```dotenv
 APP_PASSWORD=un-mot-de-passe-solide
 SESSION_SECRET=une-valeur-aleatoire-d-au-moins-32-caracteres
+BLOB_READ_WRITE_TOKEN=vercel_blob_rw_...
+ASSEMBLYAI_API_KEY=...
 ```
 
 Puis démarrer le serveur :
@@ -34,7 +36,7 @@ npm run dev -- --hostname 0.0.0.0 --port 43127
 Ouvrir <http://localhost:43127>. `localhost` est accepté comme contexte
 sécurisé pour le micro ; tout accès depuis un téléphone doit utiliser HTTPS.
 
-## Vérifier le jalon 2
+## Vérifier les jalons 2 et 3
 
 1. Se connecter, ouvrir « Nouvel entretien », remplir le contexte et cocher le
    consentement.
@@ -43,7 +45,14 @@ sécurisé pour le micro ; tout accès depuis un téléphone doit utiliser HTTPS
 4. Revenir dans l’app, vérifier l’alerte, terminer et écouter l’audio.
 5. Recharger l’accueil : l’entretien doit être proposé dans « Entretiens à
    reprendre ».
-6. Ouvrir l’entretien, vérifier la lecture, puis tester la suppression manuelle.
+6. Ouvrir l’entretien, vérifier la lecture puis choisir « Envoyer et
+   transcrire ».
+7. Vérifier la progression réelle de l’upload, l’attente de transcription puis
+   l’aperçu par locuteur.
+8. Inverser « Interviewer » et « Interviewé », recharger la page et vérifier que
+   l’aperçu et les rôles sont conservés.
+9. Couper le réseau pendant un upload : « Réessayer l’envoi complet » doit
+   repartir du Blob reconstruit depuis IndexedDB.
 
 Pour la validation longue, enregistrer 70–90 minutes sur iPhone 13 Pro / iOS 27
 dans Safari puis refaire le test dans la PWA installée sur l’écran d’accueil.
@@ -59,7 +68,8 @@ npm test
 npm run build
 ```
 
-Les données locales ne sont effacées qu’après une suppression manuelle dans
-cette version. La future publication Notion les supprimera uniquement après son
-succès.
+Après copie de la transcription dans IndexedDB, l’application supprime le
+transcript AssemblyAI puis le Blob distant. L’audio et le résultat locaux ne
+sont effacés qu’après une suppression manuelle dans cette version ; la future
+publication Notion déclenchera aussi ce nettoyage local après son succès.
 
