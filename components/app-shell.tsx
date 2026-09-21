@@ -1,19 +1,22 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LogOut, Mic2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const [pending, setPending] = useState(false);
 
   async function logout() {
     setPending(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      window.location.assign("/connexion");
+      router.replace("/connexion");
+      router.refresh();
     } finally {
       setPending(false);
     }

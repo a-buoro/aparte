@@ -45,7 +45,30 @@ export function RecordingList() {
   }
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+
+    listRecoverableRecordings()
+      .then((value) => {
+        if (!cancelled) {
+          setRecordings(value);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError(
+            "Impossible de lire les enregistrements locaux dans ce navigateur.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function remove(recording: Recording) {

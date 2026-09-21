@@ -292,6 +292,9 @@ export function RecorderFlow() {
 
               <div
                 aria-label={`Niveau du micro ${Math.round(recorder.level * 100)} %`}
+                aria-valuemax={100}
+                aria-valuemin={0}
+                aria-valuenow={Math.round(recorder.level * 100)}
                 className="mx-auto mt-8 flex h-16 max-w-md items-end justify-center gap-1.5"
                 role="meter"
               >

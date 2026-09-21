@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowRight, KeyRound, LoaderCircle } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -9,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export function LoginForm() {
+  const router = useRouter();
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -31,7 +33,8 @@ export function LoginForm() {
         return;
       }
 
-      window.location.assign("/");
+      router.replace("/");
+      router.refresh();
     } catch {
       setError("Le service est inaccessible. Vérifie ta connexion.");
     } finally {

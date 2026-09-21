@@ -61,17 +61,18 @@ export function useRecorder() {
   const [result, setResult] = useState<RecoveredRecording>();
 
   const phaseRef = useRef<RecorderPhase>("preparing");
-  const recorderRef = useRef<MediaRecorder>();
-  const streamRef = useRef<MediaStream>();
-  const audioContextRef = useRef<AudioContext>();
+  const recorderRef = useRef<MediaRecorder | undefined>(undefined);
+  const streamRef = useRef<MediaStream | undefined>(undefined);
+  const audioContextRef = useRef<AudioContext | undefined>(undefined);
   const animationRef = useRef<number>(0);
-  const wakeLockRef = useRef<WakeLockSentinel>();
+  const animateRef = useRef<() => void>(() => undefined);
+  const wakeLockRef = useRef<WakeLockSentinel | undefined>(undefined);
   const localIdRef = useRef("");
   const sequenceRef = useRef(0);
   const writeChainRef = useRef<Promise<void>>(Promise.resolve());
   const elapsedRef = useRef(0);
   const segmentStartedAtRef = useRef(0);
-  const analyserRef = useRef<AnalyserNode>();
+  const analyserRef = useRef<AnalyserNode | undefined>(undefined);
   const backgroundedRef = useRef(false);
 
   const transition = useCallback((action: RecorderAction) => {
@@ -140,8 +141,12 @@ export function useRecorder() {
     }
 
     setDurationMs(currentDuration());
-    animationRef.current = requestAnimationFrame(animate);
+    animationRef.current = requestAnimationFrame(() => animateRef.current());
   }, [currentDuration]);
+
+  useEffect(() => {
+    animateRef.current = animate;
+  }, [animate]);
 
   const startRecording = useCallback(
     async (draft: RecordingDraft) => {
