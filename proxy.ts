@@ -1,0 +1,41 @@
+import { NextRequest, NextResponse } from "next/server";
+
+import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session";
+
+const PUBLIC_PATHS = new Set(["/connexion", "/api/auth/login"]);
+
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const authenticated = await verifySessionToken(
+    request.cookies.get(SESSION_COOKIE)?.value,
+  );
+
+  if (pathname === "/connexion" && authenticated) {
+    return NextResponse.redirect(new URL("/", request.url));
+  }
+
+  if (PUBLIC_PATHS.has(pathname)) {
+    return NextResponse.next();
+  }
+
+  if (!authenticated) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { code: "UNAUTHORIZED", message: "Session requise." },
+        { status: 401 },
+      );
+    }
+
+    const loginUrl = new URL("/connexion", request.url);
+    loginUrl.searchParams.set("retour", `${pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+  ],
+};

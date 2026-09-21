@@ -1,0 +1,236 @@
+import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+
+import type {
+  AudioChunk,
+  Recording,
+  RecordingDraft,
+  RecordingJob,
+  RecoveredRecording,
+} from "@/lib/indexed-db/types";
+
+interface ApartesDatabase extends DBSchema {
+  recordings: {
+    key: string;
+    value: Recording;
+    indexes: { "by-updated": number };
+  };
+  chunks: {
+    key: string;
+    value: AudioChunk;
+    indexes: { "by-recording": string };
+  };
+  jobs: {
+    key: string;
+    value: RecordingJob;
+    indexes: { "by-updated": number };
+  };
+}
+
+let databasePromise: Promise<IDBPDatabase<ApartesDatabase>> | undefined;
+
+function database() {
+  if (typeof indexedDB === "undefined") {
+    throw new Error("IndexedDB n’est pas disponible dans ce navigateur.");
+  }
+
+  databasePromise ??= openDB<ApartesDatabase>("aparte-recordings", 1, {
+    upgrade(db) {
+      const recordings = db.createObjectStore("recordings", {
+        keyPath: "localId",
+      });
+      recordings.createIndex("by-updated", "updatedAt");
+
+      const chunks = db.createObjectStore("chunks", { keyPath: "id" });
+      chunks.createIndex("by-recording", "localId");
+
+      const jobs = db.createObjectStore("jobs", { keyPath: "localId" });
+      jobs.createIndex("by-updated", "updatedAt");
+    },
+  });
+
+  return databasePromise;
+}
+
+export async function createRecording(
+  draft: RecordingDraft,
+  mimeType: string,
+  now = Date.now(),
+) {
+  const localId = crypto.randomUUID();
+  const recording: Recording = {
+    ...draft,
+    localId,
+    createdAt: now,
+    updatedAt: now,
+    status: "recording",
+    mimeType,
+    durationMs: 0,
+    sizeBytes: 0,
+  };
+
+  await (await database()).put("recordings", recording);
+  return recording;
+}
+
+export async function appendChunk(
+  localId: string,
+  sequence: number,
+  blob: Blob,
+  now = Date.now(),
+) {
+  if (blob.size === 0) {
+    return;
+  }
+
+  const db = await database();
+  const transaction = db.transaction(["recordings", "chunks"], "readwrite");
+  const recording = await transaction.objectStore("recordings").get(localId);
+
+  if (!recording) {
+    transaction.abort();
+    throw new Error("Enregistrement local introuvable.");
+  }
+
+  const chunk: AudioChunk = {
+    id: `${localId}:${sequence.toString().padStart(8, "0")}`,
+    localId,
+    sequence,
+    createdAt: now,
+    blob,
+    sizeBytes: blob.size,
+  };
+
+  await transaction.objectStore("chunks").put(chunk);
+  await transaction.objectStore("recordings").put({
+    ...recording,
+    updatedAt: now,
+    sizeBytes: recording.sizeBytes + blob.size,
+  });
+  await transaction.done;
+}
+
+export async function updateRecordingStatus(
+  localId: string,
+  status: Recording["status"],
+  durationMs: number,
+) {
+  const db = await database();
+  const recording = await db.get("recordings", localId);
+
+  if (!recording) {
+    throw new Error("Enregistrement local introuvable.");
+  }
+
+  await db.put("recordings", {
+    ...recording,
+    status,
+    durationMs,
+    updatedAt: Date.now(),
+  });
+}
+
+export async function finalizeRecording(localId: string, durationMs: number) {
+  const db = await database();
+  const transaction = db.transaction(["recordings", "jobs"], "readwrite");
+  const recording = await transaction.objectStore("recordings").get(localId);
+  const now = Date.now();
+
+  if (!recording) {
+    transaction.abort();
+    throw new Error("Enregistrement local introuvable.");
+  }
+
+  await transaction.objectStore("recordings").put({
+    ...recording,
+    status: "recorded",
+    durationMs,
+    updatedAt: now,
+  });
+  await transaction.objectStore("jobs").put({
+    localId,
+    stage: "recorded",
+    updatedAt: now,
+    notionLastAppendedBatchIndex: -1,
+    cleanupPending: {
+      blob: false,
+      transcript: false,
+    },
+  });
+  await transaction.done;
+}
+
+export async function getRecoveredRecording(
+  localId: string,
+): Promise<RecoveredRecording | undefined> {
+  const db = await database();
+  const recording = await db.get("recordings", localId);
+
+  if (!recording) {
+    return undefined;
+  }
+
+  const chunks = await db.getAllFromIndex("chunks", "by-recording", localId);
+  chunks.sort((left, right) => left.sequence - right.sequence);
+
+  return {
+    recording,
+    blob: new Blob(
+      chunks.map((chunk) => chunk.blob),
+      { type: recording.mimeType },
+    ),
+    chunkCount: chunks.length,
+  };
+}
+
+export async function listRecoverableRecordings() {
+  const recordings = await (await database()).getAll("recordings");
+  return recordings.sort((left, right) => right.updatedAt - left.updatedAt);
+}
+
+export async function getRecordingJob(localId: string) {
+  return (await database()).get("jobs", localId);
+}
+
+export async function deleteLocalRecording(localId: string) {
+  const db = await database();
+  const transaction = db.transaction(
+    ["recordings", "chunks", "jobs"],
+    "readwrite",
+  );
+  const chunks = await transaction
+    .objectStore("chunks")
+    .index("by-recording")
+    .getAllKeys(localId);
+
+  await Promise.all(
+    chunks.map((key) => transaction.objectStore("chunks").delete(key)),
+  );
+  await transaction.objectStore("recordings").delete(localId);
+  await transaction.objectStore("jobs").delete(localId);
+  await transaction.done;
+}
+
+export async function getStorageEstimate() {
+  if (!navigator.storage?.estimate) {
+    return undefined;
+  }
+
+  const estimate = await navigator.storage.estimate();
+  return {
+    usage: estimate.usage ?? 0,
+    quota: estimate.quota ?? 0,
+    remaining: Math.max(0, (estimate.quota ?? 0) - (estimate.usage ?? 0)),
+  };
+}
+
+export async function requestPersistentStorage() {
+  if (!navigator.storage?.persist) {
+    return false;
+  }
+
+  return navigator.storage.persist();
+}
+
+export function resetDatabaseConnectionForTests() {
+  databasePromise = undefined;
+}

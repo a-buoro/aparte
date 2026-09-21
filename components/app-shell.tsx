@@ -1,0 +1,49 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { LogOut, Mic2 } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const [pending, setPending] = useState(false);
+
+  async function logout() {
+    setPending(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      window.location.assign("/connexion");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="min-h-svh">
+      <header className="border-b bg-background/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-5 sm:px-8">
+          <Link
+            className="flex items-center gap-2.5 font-semibold tracking-tight"
+            href="/"
+          >
+            <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+              <Mic2 aria-hidden="true" className="size-4" />
+            </span>
+            Aparté
+          </Link>
+          <Button
+            aria-label="Se déconnecter"
+            disabled={pending}
+            onClick={logout}
+            size="icon"
+            variant="ghost"
+          >
+            <LogOut aria-hidden="true" />
+          </Button>
+        </div>
+      </header>
+      {children}
+    </div>
+  );
+}
