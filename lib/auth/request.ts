@@ -12,7 +12,20 @@ export function hasValidOrigin(request: Request) {
     return process.env.NODE_ENV !== "production";
   }
 
-  return origin === new URL(request.url).origin;
+  const requestUrl = new URL(request.url);
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  const forwardedProtocol = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim();
+  const host = forwardedHost || request.headers.get("host");
+  const protocol = forwardedProtocol || requestUrl.protocol.replace(":", "");
+  const publicOrigin = host ? `${protocol}://${host}` : requestUrl.origin;
+
+  return origin === publicOrigin || origin === requestUrl.origin;
 }
 
 export function passwordMatches(candidate: string) {
