@@ -3,6 +3,7 @@ import { ArrowLeftRight, Languages, MessageSquareText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/features/recorder/recorder-utils";
+import { roleForSpeaker } from "@/features/transcription/speaker-roles";
 import type { RecordingJob } from "@/lib/indexed-db/types";
 
 function languageName(code?: string) {
@@ -19,15 +20,6 @@ export function TranscriptPreview({
   onSwap: () => void;
 }) {
   const utterances = job.utterances ?? [];
-  const firstSpeaker = utterances[0]?.speaker;
-
-  function roleFor(speaker: string) {
-    const isFirst = speaker === firstSpeaker;
-    if (job.speakerRolesSwapped) {
-      return isFirst ? "Interviewé" : "Interviewer";
-    }
-    return isFirst ? "Interviewer" : "Interviewé";
-  }
 
   return (
     <section className="space-y-4">
@@ -63,7 +55,11 @@ export function TranscriptPreview({
       ) : (
         <div className="max-h-[34rem] space-y-3 overflow-y-auto pr-1">
           {utterances.map((utterance, index) => {
-            const role = roleFor(utterance.speaker);
+            const role = roleForSpeaker(
+              utterances,
+              utterance.speaker,
+              job.speakerRolesSwapped,
+            );
             const interviewer = role === "Interviewer";
             return (
               <article

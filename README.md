@@ -1,13 +1,13 @@
 # Aparté — enregistreur d’entretiens
 
 Application mobile-first pour enregistrer un entretien et conserver chaque
-tranche audio dans IndexedDB. Cette version couvre les jalons 1 à 3 :
+tranche audio dans IndexedDB. Cette version couvre les jalons 1 à 4 :
 authentification par mot de passe, préparation RGPD, enregistrement robuste,
 pause/reprise, vumètre, wake lock, lecture finale et récupération locale après
 rechargement, upload direct vers Vercel Blob et transcription AssemblyAI avec
-deux locuteurs.
+deux locuteurs, puis résumé structuré Mistral AI.
 
-Le résumé Mistral AI et la publication Notion ne sont pas encore implémentés.
+La publication Notion n’est pas encore implémentée.
 
 ## Lancer en local
 
@@ -25,6 +25,8 @@ APP_PASSWORD=un-mot-de-passe-solide
 SESSION_SECRET=une-valeur-aleatoire-d-au-moins-32-caracteres
 BLOB_READ_WRITE_TOKEN=vercel_blob_rw_...
 ASSEMBLYAI_API_KEY=...
+MISTRAL_API_KEY=...
+MISTRAL_MODEL=mistral-large-latest
 ```
 
 Puis démarrer le serveur :
@@ -53,6 +55,10 @@ sécurisé pour le micro ; tout accès depuis un téléphone doit utiliser HTTPS
    l’aperçu et les rôles sont conservés.
 9. Couper le réseau pendant un upload : « Réessayer l’envoi complet » doit
    repartir du Blob reconstruit depuis IndexedDB.
+10. Choisir Auto, Français ou English, puis générer le résumé structuré.
+11. Vérifier les questions horodatées, points clés et actions ; recharger la
+    page et confirmer que le résumé est toujours présent.
+12. En cas d’erreur ou de délai Mistral, relancer uniquement l’étape résumé.
 
 Pour la validation longue, enregistrer 70–90 minutes sur iPhone 13 Pro / iOS 27
 dans Safari puis refaire le test dans la PWA installée sur l’écran d’accueil.

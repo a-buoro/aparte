@@ -9,6 +9,7 @@ import {
   finalizeRecording,
   getRecordingJob,
   getRecoveredRecording,
+  saveSummaryResult,
   saveTranscriptionResult,
   updateRecordingJob,
 } from "@/lib/indexed-db/recordings";
@@ -80,6 +81,35 @@ describe("dépôt IndexedDB", () => {
       language: "fr",
       utterances: [{ speaker: "A", text: "Bonjour" }],
       cleanupPending: { blob: true, transcript: true },
+    });
+    expect((await getRecoveredRecording(recording.localId))?.chunkCount).toBe(2);
+
+    await saveSummaryResult(
+      recording.localId,
+      {
+        title: "Entretien recherche",
+        language: "fr",
+        interviewee: "Camille",
+        context_summary: "Échange sur la recherche.",
+        questions: [
+          {
+            question: "Quel est le besoin ?",
+            summary: "Comprendre les usages.",
+            start_ms: 0,
+          },
+        ],
+        key_points: ["Besoin explicite"],
+        action_items: [],
+      },
+      "auto",
+    );
+    expect(await getRecordingJob(recording.localId)).toMatchObject({
+      stage: "publishing",
+      summaryLanguagePreference: "auto",
+      summary: {
+        title: "Entretien recherche",
+        language: "fr",
+      },
     });
     expect((await getRecoveredRecording(recording.localId))?.chunkCount).toBe(2);
 

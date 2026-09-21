@@ -1,3 +1,8 @@
+import type {
+  InterviewSummary,
+  SummaryLanguagePreference,
+} from "@/lib/summaries/schema";
+
 export type RecordingStatus = "recording" | "paused" | "recorded";
 
 export type Recording = {
@@ -50,13 +55,16 @@ export type RecordingJob = {
   language?: string;
   utterances?: TranscriptUtterance[];
   speakerRolesSwapped: boolean;
+  summary?: InterviewSummary;
+  summaryLanguagePreference?: SummaryLanguagePreference;
+  summaryGeneratedAt?: number;
   notionPageId?: string;
   notionLastAppendedBatchIndex: number;
   error?: {
     code: string;
     message: string;
     retryable: boolean;
-    step: "upload" | "transcription" | "cleanup";
+    step: "upload" | "transcription" | "cleanup" | "summary";
   };
   cleanupPending: {
     blob: boolean;

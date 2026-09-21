@@ -1,4 +1,10 @@
-import { Check, CloudUpload, FileSearch, MessagesSquare } from "lucide-react";
+import {
+  Check,
+  CloudUpload,
+  FileSearch,
+  MessagesSquare,
+  Sparkles,
+} from "lucide-react";
 
 import { Progress } from "@/components/ui/progress";
 import type { JobStage } from "@/lib/indexed-db/types";
@@ -7,20 +13,24 @@ const steps = [
   { key: "uploading", label: "Envoi", icon: CloudUpload },
   { key: "transcribing", label: "Transcription", icon: FileSearch },
   { key: "reviewing", label: "Aperçu", icon: MessagesSquare },
+  { key: "summarizing", label: "Résumé", icon: Sparkles },
 ] as const;
 
 function stepState(stage: JobStage, key: (typeof steps)[number]["key"]) {
-  if (stage === "recorded") {
-    return "upcoming";
-  }
-  if (key === "uploading") {
-    return stage === "uploading" ? "active" : "complete";
-  }
-  if (key === "transcribing") {
-    if (stage === "uploading") return "upcoming";
-    return stage === "transcribing" ? "active" : "complete";
-  }
-  return stage === "reviewing" ? "active" : "upcoming";
+  const stageIndex: Record<JobStage, number> = {
+    recorded: -1,
+    uploading: 0,
+    transcribing: 1,
+    reviewing: 2,
+    summarizing: 3,
+    publishing: 4,
+    done: 4,
+  };
+  const index = steps.findIndex((step) => step.key === key);
+
+  if (index < stageIndex[stage]) return "complete";
+  if (index === stageIndex[stage]) return "active";
+  return "upcoming";
 }
 
 export function ProcessingStepper({
@@ -32,7 +42,7 @@ export function ProcessingStepper({
 }) {
   return (
     <div className="rounded-2xl border bg-card p-4 sm:p-5">
-      <ol className="grid grid-cols-3 gap-2" aria-label="Traitement de l’entretien">
+      <ol className="grid grid-cols-4 gap-2" aria-label="Traitement de l’entretien">
         {steps.map(({ key, label, icon: Icon }, index) => {
           const state = stepState(stage, key);
           return (

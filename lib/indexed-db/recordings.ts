@@ -8,6 +8,10 @@ import type {
   RecoveredRecording,
   TranscriptUtterance,
 } from "@/lib/indexed-db/types";
+import type {
+  InterviewSummary,
+  SummaryLanguagePreference,
+} from "@/lib/summaries/schema";
 
 interface ApartesDatabase extends DBSchema {
   recordings: {
@@ -235,6 +239,20 @@ export async function saveTranscriptionResult(
       blob: true,
       transcript: true,
     },
+  });
+}
+
+export async function saveSummaryResult(
+  localId: string,
+  summary: InterviewSummary,
+  languagePreference: SummaryLanguagePreference,
+) {
+  return updateRecordingJob(localId, {
+    stage: "publishing",
+    summary,
+    summaryLanguagePreference: languagePreference,
+    summaryGeneratedAt: Date.now(),
+    error: undefined,
   });
 }
 

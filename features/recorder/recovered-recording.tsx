@@ -11,6 +11,7 @@ import {
   FileAudio2,
   FileSearch,
   LoaderCircle,
+  NotebookTabs,
   RotateCw,
   ShieldCheck,
   Trash2,
@@ -32,6 +33,9 @@ import {
 import { ProcessingStepper } from "@/features/transcription/processing-stepper";
 import { TranscriptPreview } from "@/features/transcription/transcript-preview";
 import { useTranscriptionJob } from "@/features/transcription/use-transcription-job";
+import { SummaryControls } from "@/features/summaries/summary-controls";
+import { SummaryPreview } from "@/features/summaries/summary-preview";
+import { useSummaryJob } from "@/features/summaries/use-summary-job";
 import { cn } from "@/lib/utils";
 
 export function RecoveredRecordingView({ localId }: { localId: string }) {
@@ -41,6 +45,12 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
   const [wasInterrupted, setWasInterrupted] = useState(false);
   const [audioUrl, setAudioUrl] = useState("");
   const [error, setError] = useState("");
+  const summary = useSummaryJob({
+    localId,
+    job: transcription.job,
+    recording: recovered?.recording,
+    onJobChange: transcription.refresh,
+  });
 
   useEffect(() => {
     let url = "";
@@ -272,8 +282,7 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
             </Alert>
           ) : null}
 
-          {job.stage !== "recorded" &&
-          job.stage !== "reviewing" &&
+          {(job.stage === "uploading" || job.stage === "transcribing") &&
           !transcription.busy ? (
             <Button
               className="h-12 w-full rounded-xl"
@@ -322,6 +331,37 @@ export function RecoveredRecordingView({ localId }: { localId: string }) {
                   </AlertDescription>
                 </Alert>
               )}
+              <SummaryControls
+                busy={summary.busy}
+                onGenerate={summary.run}
+                onPreferenceChange={summary.setPreference}
+                preference={summary.preference}
+              />
+            </>
+          ) : null}
+
+          {job.stage === "summarizing" ? (
+            <SummaryControls
+              busy={summary.busy}
+              disabled={job.error?.retryable === false}
+              onGenerate={summary.run}
+              onPreferenceChange={summary.setPreference}
+              preference={summary.preference}
+              retry
+            />
+          ) : null}
+
+          {job.stage === "publishing" && job.summary ? (
+            <>
+              <SummaryPreview summary={job.summary} />
+              <Alert className="rounded-2xl border-primary/20 bg-primary/5">
+                <NotebookTabs />
+                <AlertTitle>Résumé conservé sur cet appareil</AlertTitle>
+                <AlertDescription>
+                  La publication Notion n’est pas encore disponible. Le résumé
+                  reste dans IndexedDB après rechargement.
+                </AlertDescription>
+              </Alert>
             </>
           ) : null}
 
