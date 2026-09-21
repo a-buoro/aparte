@@ -243,11 +243,12 @@ export function useTranscriptionJob(localId: string) {
           "La transcription distante est introuvable.",
         );
       }
+      const transcriptId = current.transcriptId;
 
       while (!controller.signal.aborted) {
         await waitUntilVisible(controller.signal);
         const result = await apiRequest<unknown>(
-          `/api/transcriptions/${encodeURIComponent(current.transcriptId)}`,
+          `/api/transcriptions/${encodeURIComponent(transcriptId)}`,
           { method: "GET", signal: controller.signal },
         );
 
@@ -337,9 +338,26 @@ export function useTranscriptionJob(localId: string) {
   }, [job, localId]);
 
   useEffect(() => {
-    void refresh();
-    return () => abortRef.current?.abort();
-  }, [refresh]);
+    let cancelled = false;
+
+    getRecordingJob(localId)
+      .then((value) => {
+        if (!cancelled) {
+          setJob(value);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      abortRef.current?.abort();
+    };
+  }, [localId]);
 
   useEffect(() => {
     if (

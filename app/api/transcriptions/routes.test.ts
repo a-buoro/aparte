@@ -25,13 +25,14 @@ const blobUrl =
 
 async function authenticatedRequest(path: string, init?: RequestInit) {
   const token = await createSessionToken();
+  const headers = new Headers(init?.headers);
+  headers.set("cookie", `${SESSION_COOKIE}=${token}`);
+  headers.set("origin", origin);
+
   return new NextRequest(`${origin}${path}`, {
-    ...init,
-    headers: {
-      cookie: `${SESSION_COOKIE}=${token}`,
-      origin,
-      ...(init?.headers ?? {}),
-    },
+    method: init?.method,
+    body: init?.body,
+    headers,
   });
 }
 
