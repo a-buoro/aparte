@@ -5,13 +5,7 @@ export function requestKey(request: Request) {
   return forwarded?.split(",")[0]?.trim() || "local";
 }
 
-export function hasValidOrigin(request: Request) {
-  const origin = request.headers.get("origin");
-
-  if (!origin) {
-    return process.env.NODE_ENV !== "production";
-  }
-
+export function publicRequestOrigin(request: Request) {
   const requestUrl = new URL(request.url);
   const forwardedHost = request.headers
     .get("x-forwarded-host")
@@ -23,9 +17,19 @@ export function hasValidOrigin(request: Request) {
     ?.trim();
   const host = forwardedHost || request.headers.get("host");
   const protocol = forwardedProtocol || requestUrl.protocol.replace(":", "");
-  const publicOrigin = host ? `${protocol}://${host}` : requestUrl.origin;
+  return host ? `${protocol}://${host}` : requestUrl.origin;
+}
 
-  return origin === publicOrigin || origin === requestUrl.origin;
+export function hasValidOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+
+  if (!origin) {
+    return process.env.NODE_ENV !== "production";
+  }
+
+  return (
+    origin === publicRequestOrigin(request) || origin === new URL(request.url).origin
+  );
 }
 
 export function passwordMatches(candidate: string) {

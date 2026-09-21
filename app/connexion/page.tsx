@@ -2,7 +2,20 @@ import { Mic2, ShieldCheck } from "lucide-react";
 
 import { LoginForm } from "@/components/login-form";
 
-export default function ConnexionPage() {
+const fallbackErrors: Record<string, string> = {
+  identifiants: "Mot de passe incorrect.",
+  limite: "Trop de tentatives. Réessaie dans quelques minutes.",
+  origine: "Origine de la requête refusée.",
+  configuration: "La connexion n’est pas configurée sur ce serveur.",
+};
+
+export default async function ConnexionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ erreur?: string }>;
+}) {
+  const { erreur } = await searchParams;
+
   return (
     <main className="relative flex min-h-svh items-center justify-center overflow-hidden px-5 py-10">
       <div
@@ -34,7 +47,7 @@ export default function ConnexionPage() {
             conservées sur cet appareil.
           </p>
 
-          <LoginForm />
+          <LoginForm initialError={erreur ? fallbackErrors[erreur] : ""} />
 
           <div className="mt-6 flex items-start gap-2.5 border-t pt-5 text-sm text-muted-foreground">
             <ShieldCheck
